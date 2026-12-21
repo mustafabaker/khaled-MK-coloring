@@ -30,7 +30,6 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
-    composeOptions { kotlinCompilerExtensionVersion = "2.0.21" }
     packaging {
         resources { excludes += setOf("META-INF/LICENSE.md", "META-INF/LICENSE-notice.md") }
     }
