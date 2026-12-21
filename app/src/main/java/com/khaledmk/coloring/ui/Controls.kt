@@ -84,6 +84,7 @@ fun ColorPalette(
 @Composable
 fun ActionButtons(
     locked: Boolean,
+    lockPending: Boolean,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onClear: () -> Unit,
@@ -104,9 +105,17 @@ fun ActionButtons(
         Button(onClick = onStarter, enabled = !locked, modifier = Modifier.padding(4.dp)) { Text("صفحات جاهزة") }
         Button(
             onClick = onLock,
-            enabled = !locked,
+            enabled = !locked && !lockPending,
             modifier = Modifier.padding(4.dp)
-        ) { Text(if (locked) "القفل مفعّل" else "قفل الطفل") }
+        ) {
+            Text(
+                when {
+                    locked -> "القفل مفعّل"
+                    lockPending -> "بانتظار التأكيد…"
+                    else -> "قفل الطفل"
+                }
+            )
+        }
     }
 }
 
