@@ -18,9 +18,15 @@ export ANDROID_NDK_HOME=~/.local/opt/android-ndk
 
 يُنتج app/build/outputs/apk/debug/app-debug.apk.
 
+## التوافق مع HarmonyOS 2.0.0
+
+HarmonyOS 2.0.0 يعمل بطبقة توافق Android مبنية على AOSP، ويقبل تثبيت ملفات APK، لذلك هذا التطبيق مناسب له. الإصدار لا يتضمن خدمات Google، والتطبيق لا يحتاجها.
+
 ## التثبيت على التابلت
 
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+
+إن رفض التابلت التثبيت عبر USB، انقل APK إلى التابلت وافتحه من مدير الملفات وفعّل خيار تثبيت التطبيقات من مصادر غير رسمية في الإعدادات.
 
 ## القفل
 
