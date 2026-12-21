@@ -3,7 +3,6 @@ package com.khaledmk.coloring
 import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +31,7 @@ import com.khaledmk.coloring.data.PageStore
 import com.khaledmk.coloring.ui.ActionButtons
 import com.khaledmk.coloring.ui.ColorPalette
 import com.khaledmk.coloring.ui.DrawingCanvas
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private lateinit var repo: ImportRepository
@@ -38,10 +39,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         repo = ImportRepository(this)
-        setContent { ColoringApp(repo, this::startLockTask, this::exitLockedMode) }
+        setContent { ColoringApp(repo, this::activateChildLock, this::exitLockedMode) }
     }
 
-    private fun startLockTask() {
+    private fun activateChildLock() {
         val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         if (am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE) return
         try {
