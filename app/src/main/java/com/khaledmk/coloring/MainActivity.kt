@@ -2,7 +2,6 @@ package com.khaledmk.coloring
 
 import android.app.ActivityManager
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -12,7 +11,6 @@ import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,14 +18,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import com.khaledmk.coloring.data.ImportRepository
 import com.khaledmk.coloring.data.ImportedSource
@@ -51,7 +47,7 @@ class MainActivity : ComponentActivity() {
         try {
             startLockTask()
         } catch (_: Exception) {
-            // Fallback: app stays full-screen; screen pinning can be enabled by the user in settings.
+            // Device does not allow lock task for a non-device-owner app; full-screen remains.
         }
     }
 
@@ -67,8 +63,9 @@ private fun ColoringApp(
     onExitLock: () -> Unit
 ) {
     val defaultBitmap = remember {
-        BitmapFactory.decodeResource(android.content.res.Resources.getSystem(), android.R.drawable.ic_menu_edit)
-            ?: Bitmap.createBitmap(600, 900, Bitmap.Config.ARGB_8888)
+        Bitmap.createBitmap(600, 900, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(android.graphics.Color.WHITE)
+        }
     }
     var base by remember { mutableStateOf(defaultBitmap) }
     var overlay by remember { mutableStateOf(PageStore.overlayFor(defaultBitmap)) }
@@ -78,7 +75,7 @@ private fun ColoringApp(
     var pages by remember { mutableStateOf<List<Bitmap>>(emptyList()) }
     var pageIndex by remember { mutableStateOf(0) }
     val history = remember { mutableListOf<Bitmap>() }
-    val redo = remember { mutableListOf<Bitmap>() }
+    val redoStack = remember { mutableListOf<Bitmap>() }
 
     val picker: ManagedActivityResultLauncher<Array<String>, Uri?> =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -90,7 +87,8 @@ private fun ColoringApp(
                         pageIndex = 0
                         base = result.bitmaps[0]
                         overlay = PageStore.overlayFor(base)
-                        history.clear(); redo.clear()
+                        history.clear()
+                        redoStack.clear()
                         message = "تم استيراد ${result.bitmaps.size} صفحة"
                     }
                     is ImportedSource.PdfError -> message = result.message
@@ -99,21 +97,21 @@ private fun ColoringApp(
         }
 
     fun snapshotForUndo() {
-        history.add(overlay.copy(overlay.config, overlay.width, overlay.height))
+        history.add(Bitmap.createBitmap(overlay))
         if (history.size > 20) history.removeAt(0)
-        redo.clear()
+        redoStack.clear()
     }
 
     fun undo() {
         if (history.isEmpty()) return
-        redo.add(overlay.copy(overlay.config, overlay.width, overlay.height))
+        redoStack.add(Bitmap.createBitmap(overlay))
         overlay = history.removeAt(history.size - 1)
     }
 
     fun redoAction() {
-        if (redo.isEmpty()) return
-        history.add(overlay.copy(overlay.config, overlay.width, overlay.height))
-        overlay = redo.removeAt(redo.size - 1)
+        if (redoStack.isEmpty()) return
+        history.add(Bitmap.createBitmap(overlay))
+        overlay = redoStack.removeAt(redoStack.size - 1)
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(8.dp)) {
@@ -136,9 +134,21 @@ private fun ColoringApp(
         )
         if (pages.size > 1) {
             Row(modifier = Modifier.fillMaxWidth()) {
-                Button(onClick = { if (pageIndex > 0) { pageIndex--; base = pages[pageIndex]; overlay = PageStore.overlayFor(base) } }) { Text("السابق") }
+                Button(onClick = {
+                    if (pageIndex > 0) {
+                        pageIndex--
+                        base = pages[pageIndex]
+                        overlay = PageStore.overlayFor(base)
+                    }
+                }) { Text("السابق") }
                 Text("صفحة ${pageIndex + 1}/${pages.size}", modifier = Modifier.padding(8.dp))
-                Button(onClick = { if (pageIndex < pages.size - 1) { pageIndex++; base = pages[pageIndex]; overlay = PageStore.overlayFor(base) } }) { Text("التالي") }
+                Button(onClick = {
+                    if (pageIndex < pages.size - 1) {
+                        pageIndex++
+                        base = pages[pageIndex]
+                        overlay = PageStore.overlayFor(base)
+                    }
+                }) { Text("التالي") }
             }
         }
         DrawingCanvas(
@@ -150,7 +160,7 @@ private fun ColoringApp(
             ),
             strokeWidth = 14f,
             eraser = eraser,
-            onStroke = ::snapshotForUndo,
+            onStrokeStart = ::snapshotForUndo,
             modifier = Modifier.weight(1f)
         )
         if (message.isNotEmpty()) Text(message, modifier = Modifier.padding(4.dp))

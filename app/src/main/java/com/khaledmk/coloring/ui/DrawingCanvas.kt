@@ -13,12 +13,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
-import kotlin.math.roundToInt
 
 @Composable
 fun DrawingCanvas(
@@ -27,7 +24,7 @@ fun DrawingCanvas(
     color: Int,
     strokeWidth: Float,
     eraser: Boolean,
-    onStroke: () -> Unit,
+    onStrokeStart: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val paint = remember(color, strokeWidth, eraser) {
@@ -42,27 +39,31 @@ fun DrawingCanvas(
         }
     }
     val path = remember { Path() }
-    Canvas(modifier = modifier.fillMaxSize().onSizeChanged { }.pointerInput(Unit) {
+    Canvas(modifier = modifier.fillMaxSize().pointerInput(Unit) {
         detectDragGestures(
-            onDragStart = { offset -> path.reset(); path.moveTo(offset.x, offset.y) },
+            onDragStart = { offset ->
+                onStrokeStart()
+                path.reset()
+                path.moveTo(offset.x, offset.y)
+            },
             onDrag = { change, _ ->
                 change.consume()
                 path.lineTo(change.position.x, change.position.y)
-                drawOverlay(overlay, path, paint)
-                onStroke()
+                val sx = baseBitmap.width.toFloat() / size.width.coerceAtLeast(1)
+                val sy = baseBitmap.height.toFloat() / size.height.coerceAtLeast(1)
+                drawOverlay(overlay, path, paint, sx, sy)
             }
         )
     }) {
         drawIntoCanvas { canvas ->
-            val scale = maxOf(size.width / baseBitmap.width, size.height / baseBitmap.height)
-            val w = baseBitmap.width * scale
-            val h = baseBitmap.height * scale
-            val left = (size.width - w) / 2f
-            val top = (size.height - h) / 2f
             val native: Canvas = canvas.nativeCanvas
             native.drawColor(Color.WHITE)
+            val scale = maxOf(size.width / baseBitmap.width, size.height / baseBitmap.height)
+            val left = (size.width - baseBitmap.width * scale) / 2f
+            val top = (size.height - baseBitmap.height * scale) / 2f
             native.save()
             native.translate(left, top)
+            native.scale(scale, scale)
             native.drawBitmap(baseBitmap, 0f, 0f, null)
             native.drawBitmap(overlay, 0f, 0f, null)
             native.restore()
@@ -70,7 +71,10 @@ fun DrawingCanvas(
     }
 }
 
-private fun drawOverlay(overlay: Bitmap, path: Path, paint: Paint) {
+private fun drawOverlay(overlay: Bitmap, path: Path, paint: Paint, sx: Float, sy: Float) {
     val canvas = Canvas(overlay)
+    canvas.save()
+    canvas.scale(sx, sy)
     canvas.drawPath(path, paint)
+    canvas.restore()
 }
