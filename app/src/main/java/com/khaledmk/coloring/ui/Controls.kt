@@ -89,8 +89,8 @@ fun ActionButtons(
     onRedo: () -> Unit,
     onClear: () -> Unit,
     onSave: () -> Unit,
-    onImport: () -> Unit,
-    onStarter: () -> Unit,
+    onImport: (() -> Unit)? = null,
+    onStarter: (() -> Unit)? = null,
     onLock: () -> Unit
 ) {
     Row(
@@ -101,8 +101,8 @@ fun ActionButtons(
         Button(onClick = onRedo, modifier = Modifier.padding(4.dp)) { Text("إعادة") }
         Button(onClick = onClear, modifier = Modifier.padding(4.dp)) { Text("مسح") }
         Button(onClick = onSave, modifier = Modifier.padding(4.dp)) { Text("حفظ") }
-        Button(onClick = onImport, enabled = !locked, modifier = Modifier.padding(4.dp)) { Text("استيراد") }
-        Button(onClick = onStarter, enabled = !locked, modifier = Modifier.padding(4.dp)) { Text("صفحات جاهزة") }
+        if (onImport != null) Button(onClick = onImport, enabled = !locked, modifier = Modifier.padding(4.dp)) { Text("استيراد") }
+        if (onStarter != null) Button(onClick = onStarter, enabled = !locked, modifier = Modifier.padding(4.dp)) { Text("صفحات جاهزة") }
         Button(
             onClick = onLock,
             enabled = !locked && !lockPending,

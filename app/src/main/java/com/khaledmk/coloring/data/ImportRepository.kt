@@ -23,6 +23,7 @@ sealed interface ImportedSource {
 }
 
 class ImportRepository(private val context: Context) {
+    fun contextCacheDir(): File = context.cacheDir
 
     suspend fun load(uri: Uri): ImportedSource = withContext(Dispatchers.IO) {
         val mime = context.contentResolver.getType(uri) ?: ""
