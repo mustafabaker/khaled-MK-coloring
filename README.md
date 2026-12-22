@@ -46,8 +46,11 @@ python3 scripts/build_pages.py --check   # التحقق فقط: OK: 48 pages (an
 
 ```bash
 export ANDROID_HOME=$HOME/.local/opt/android-sdk
+chmod +x gradlew   # بعد الاستنساخ من GitHub قد يفقد الملف بت التنفيذ
 ./gradlew assembleRelease
 ```
+
+مهمة `decodePageAssets` تعمل تلقائيًا قبل البناء وتفكّ `art/pages/png_b64/` إلى `app/build/generated/pages-assets/pages/` (48 صورة)، فلا تحتاج إلى `rsvg-convert` ولا إنترنت لبناء نسخة من المستودع.
 
 الناتج: `app/build/outputs/apk/release/app-release.apk` (نحو 2.96 MB مع مكتبة الصفحات).
 
