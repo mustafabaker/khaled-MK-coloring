@@ -9,3 +9,7 @@ captures/
 
 # cached SVG sources for the page library
 art/pages/svg/
+
+# generated PNG outputs (tracked as text in art/pages/png_b64/)
+app/src/main/assets/pages/*/*.png
+art/pages/contact_sheet.png

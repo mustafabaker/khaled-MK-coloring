@@ -1,7 +1,42 @@
+import java.io.File
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+val pagesB64Dir = rootProject.file("art/pages/png_b64")
+val generatedPageAssetsDir = layout.buildDirectory.dir("generated/pages-assets").get().asFile
+
+// The page library is tracked as base64 text (art/pages/png_b64) so that it survives
+// text-only tooling; decode it into PNG assets before every build.
+val decodePageAssets = tasks.register("decodePageAssets") {
+    description = "Decode base64 page library into PNG assets"
+    group = "build"
+    inputs.dir(pagesB64Dir)
+    outputs.dir(generatedPageAssetsDir)
+    doLast {
+        val srcRoot = pagesB64Dir
+        generatedPageAssetsDir.deleteRecursively()
+        generatedPageAssetsDir.mkdirs()
+        var count = 0
+        srcRoot.walkTopDown()
+            .filter { it.isFile && it.name.endsWith(".png.b64") }
+            .forEach { file ->
+                val rel = file.relativeTo(srcRoot).path.replace(File.separatorChar, '/').removeSuffix(".b64")
+                val bytes = Base64.getMimeDecoder().decode(file.readText())
+                require(bytes.size > 8 && bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte()) {
+                    "bad page payload: $rel"
+                }
+                val dest = File(generatedPageAssetsDir, "pages/$rel")
+                dest.parentFile.mkdirs()
+                dest.writeBytes(bytes)
+                count++
+            }
+        require(count == 48) { "expected 48 decoded pages, found $count" }
+    }
 }
 
 android {
@@ -32,6 +67,11 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    sourceSets {
+        getByName("main") {
+            assets.srcDir(generatedPageAssetsDir)
+        }
+    }
     packaging {
         resources { excludes += setOf("META-INF/LICENSE.md", "META-INF/LICENSE-notice.md") }
     }
@@ -48,3 +88,5 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
 }
+
+tasks.named("preBuild") { dependsOn(decodePageAssets) }

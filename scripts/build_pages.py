@@ -7,9 +7,11 @@ Every row in the manifest points at a CC0 Openclipart SVG. The script:
   2. rasterises it with rsvg-convert into 720x960 line art on a white page
      with a 28 px margin,
   3. validates the result (>= 60% white pixels, >= 0.5% ink pixels),
-  4. writes app/src/main/assets/pages/<folder>/<id>.png,
-     app/src/main/assets/pages/index.csv, art/pages/LICENSES.md and
-     art/pages/contact_sheet.png.
+  4. writes app/src/main/assets/pages/<folder>/<id>.png and a base64 text
+     copy in art/pages/png_b64/<folder>/<id>.png.b64 (the copy that is tracked
+     in git; Gradle decodes it into assets at build time),
+  5. writes app/src/main/assets/pages/index.csv, art/pages/LICENSES.md and
+     art/pages/contact_sheet.png (both PNG outputs are git-ignored).
 
 Usage:
   python3 scripts/build_pages.py            # fetch missing SVGs, render all pages
@@ -19,7 +21,9 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import base64
 import csv
+import io
 import subprocess
 import sys
 import tempfile
@@ -31,6 +35,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "art/pages/manifest.csv"
 SVG_DIR = ROOT / "art/pages/svg"
+B64_DIR = ROOT / "art/pages/png_b64"
 ASSETS_DIR = ROOT / "app/src/main/assets/pages"
 INDEX_CSV = ASSETS_DIR / "index.csv"
 LICENSES = ROOT / "art/pages/LICENSES.md"
@@ -96,8 +101,8 @@ def render_page(svg_path: Path, out_path: Path) -> None:
             gray.save(out_path, "PNG", optimize=True)
 
 
-def page_stats(path: Path) -> tuple[int, int, float, float]:
-    with Image.open(path) as im:
+def page_stats(data: bytes) -> tuple[int, int, float, float]:
+    with Image.open(io.BytesIO(data)) as im:
         gray = im.convert("L")
         w, h = gray.size
         hist = gray.histogram()
@@ -105,6 +110,26 @@ def page_stats(path: Path) -> tuple[int, int, float, float]:
     white = sum(hist[200:]) / total
     ink = sum(hist[:128]) / total
     return w, h, white, ink
+
+
+def b64_path(row: dict[str, str]) -> Path:
+    return B64_DIR / row["folder"] / f"{row['id']}.png.b64"
+
+
+def write_b64(row: dict[str, str], png_path: Path) -> None:
+    dest = b64_path(row)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(base64.encodebytes(png_path.read_bytes()))
+
+
+def read_b64(row: dict[str, str]) -> bytes | None:
+    path = b64_path(row)
+    if not path.exists():
+        return None
+    try:
+        return base64.b64decode(path.read_bytes())
+    except Exception:
+        return b""
 
 
 def validate_row(row: dict[str, str], path: Path) -> list[str]:
@@ -115,10 +140,20 @@ def validate_row(row: dict[str, str], path: Path) -> list[str]:
         errors.append(f"{row['id']}: missing author")
     if row["source_url"] != f"https://openclipart.org/download/{row['id']}/":
         errors.append(f"{row['id']}: unexpected source_url {row['source_url']}")
-    if not path.exists():
-        errors.append(f"{row['id']}: missing {path.relative_to(ROOT)}")
+    data = read_b64(row)
+    if data is None:
+        errors.append(f"{row['id']}: missing {b64_path(row).relative_to(ROOT)}")
         return errors
-    w, h, white, ink = page_stats(path)
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        errors.append(f"{row['id']}: base64 copy is not a valid PNG")
+        return errors
+    if not path.exists():
+        # Fresh clones only carry the base64 text: restore the asset from it.
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    elif path.read_bytes() != data:
+        errors.append(f"{row['id']}: {path.relative_to(ROOT)} differs from the tracked base64 copy")
+    w, h, white, ink = page_stats(data)
     if (w, h) != (PAGE_W, PAGE_H):
         errors.append(f"{row['id']}: size {w}x{h}, expected {PAGE_W}x{PAGE_H}")
     if white < MIN_WHITE:
@@ -222,6 +257,14 @@ def check(rows: list[dict[str, str]]) -> int:
             errors.append(f"missing asset {missing}")
     else:
         errors.append("assets/pages directory is missing")
+    expected_b64 = {f"{row['folder']}/{row['id']}.png.b64" for row in rows}
+    actual_b64 = (
+        {str(p.relative_to(B64_DIR)).replace("\\", "/") for p in B64_DIR.rglob("*.b64")}
+        if B64_DIR.exists()
+        else set()
+    )
+    for orphan in sorted(actual_b64 - expected_b64):
+        errors.append(f"orphan base64 {orphan}")
     if not INDEX_CSV.exists():
         errors.append("assets/pages/index.csv is missing")
     if not LICENSES.exists():
@@ -241,7 +284,7 @@ def check(rows: list[dict[str, str]]) -> int:
     total = sum(counts.values())
     print(
         f"OK: {total} pages (animals={counts['animals']}, dinosaurs={counts['dinosaurs']}, "
-        f"shapes={counts['shapes']}); assets, index, licences and contact sheet valid"
+        f"shapes={counts['shapes']}); assets, base64 copies, index, licences and contact sheet valid"
     )
     return 0
 
@@ -253,6 +296,7 @@ def build(rows: list[dict[str, str]]) -> int:
         try:
             svg = fetch_svg(row)
             render_page(svg, dest)
+            write_b64(row, dest)
         except SystemExit as exc:
             failures.append(str(exc))
             continue
@@ -261,7 +305,7 @@ def build(rows: list[dict[str, str]]) -> int:
             failures.extend(errors)
             print(f"INVALID {row['id']} ({row['title_ar']}): {'; '.join(errors)}")
         else:
-            w, h, white, ink = page_stats(dest)
+            w, h, white, ink = page_stats(dest.read_bytes())
             print(f"ok {row['id']:>7} {row['folder']:<9} white={white:.0%} ink={ink:.1%} {row['title_ar']}")
     write_index(rows)
     write_licenses(rows)

@@ -27,6 +27,7 @@
 - `art/pages/manifest.csv`: 48 صفًا — `id,folder,title_ar,source_url,license,author` (المؤلف مأخوذ من صفحة العمل الأصلية).
 - `art/pages/LICENSES.md`: جدول التراخيص الكامل، و`art/pages/contact_sheet.png`: ورقة معاينة لكل الصفحات.
 - `scripts/build_pages.py`: ينزّل SVG إن لم يكن في `art/pages/svg/` (مستبعد من git)، يحوّله بـ `rsvg-convert` بهامش 28px إلى PNG رمادي 720×960، يتحقق (أبيض ≥ 60%، حبر ≥ 0.5%) ويكتب الأصول إلى `app/src/main/assets/pages/<folder>/<id>.png` مع `index.csv` وجدول التراخيص وورقة المعاينة.
+- **التخزين في git**: الصور الثنائية محفوظة كنص base64 في `art/pages/png_b64/<folder>/<id>.png.b64` (48 ملفًا)؛ مهمة Gradle `decodePageAssets` تفكّها إلى `app/build/generated/pages-assets/pages/` وتضيفها إلى assets قبل كل بناء، فلا يحتاج البناء من نسخة جديدة إلى `rsvg-convert` ولا إنترنت. ملفات `assets/pages/*/*.png` و`art/pages/contact_sheet.png` مولّدة ومستبعدة من git، و`--check` يستعيد أي PNG محلي ناقص من نسخته النصية.
 
 ```bash
 python3 scripts/build_pages.py           # بناء الصفحات (يحتاج rsvg-convert وPillow)
@@ -97,7 +98,7 @@ app/src/main/java/com/khaledmk/coloring/
   ui/AppIcons.kt               أيقونات Material (Apache-2.0) مدمجة path data
   ui/Screens.kt                الرئيسية، المعرض، رسوماتي، بوابة الأهل
 app/src/main/assets/pages/     48 صفحة PNG + index.csv
-art/pages/                     manifest.csv, LICENSES.md, contact_sheet.png
+art/pages/                     manifest.csv, LICENSES.md, png_b64/ (48)، contact_sheet.png (مولّد)
 scripts/build_pages.py         بناء/فحص مكتبة الصفحات
 app/src/test/.../              FloodFillTest (6) + LineArtTest (5) + PageFitTest (4)
 ```
@@ -107,7 +108,7 @@ app/src/test/.../              FloodFillTest (6) + LineArtTest (5) + PageFitTest
 - `assembleRelease` و`assembleDebug`: ناجحان. APK الإصدار 3.0.0 بحجم 2,959,247 بايت.
 - `lintDebug`: 0 أخطاء، 5 تحذيرات.
 - `testDebugUnitTest`: 15 اختبارًا ناجحًا (FloodFill 6، LineArt 5، PageFit 4).
-- `python3 scripts/build_pages.py --check`: `OK: 48 pages (animals=16, dinosaurs=12, shapes=20)`.
+- `python3 scripts/build_pages.py --check`: `OK: 48 pages (animals=16, dinosaurs=12, shapes=20); assets, base64 copies, index, licences and contact sheet valid`.
 - اختبار على محاكي Android 12 (API 31) ببناء release:
   - الرئيسية ← فئة (26/18/28 = 72 صفحة) ← صفحة من الكود وصفحة من المكتبة (بومة) ← دلو يملأ البطن دون تجاوز الخطوط ← تراجع ← حفظ ← رسوماتي.
   - استيراد صورة → تحويلها إلى خطوط تلوين (Sobel).
