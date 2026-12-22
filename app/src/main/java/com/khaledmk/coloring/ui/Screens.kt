@@ -31,6 +31,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -47,7 +48,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -88,22 +91,28 @@ fun HomeScreen(
         Spacer(Modifier.height(12.dp))
         Text("اختر ماذا تريد", fontSize = 20.sp, color = Color(0xFF455A64))
         Spacer(Modifier.height(24.dp))
-        HomeBigButton("🎨  تلوين جاهز", Color(0xFFFFF3E0), onColoring)
-        HomeBigButton("✏️  رسم حر", Color(0xFFE8F5E9), onFreeDraw)
-        HomeBigButton("🖼️  صورة من الجهاز", Color(0xFFE3F2FD), onImport)
-        HomeBigButton("📁  رسوماتي", Color(0xFFF3E5F5), onMyDrawings)
+        HomeBigButton("تلوين جاهز", AppIcons.Palette, Color(0xFFFFF3E0), onColoring)
+        HomeBigButton("رسم حر", AppIcons.Brush, Color(0xFFE8F5E9), onFreeDraw)
+        HomeBigButton("صورة من الجهاز", AppIcons.Image, Color(0xFFE3F2FD), onImport)
+        HomeBigButton("رسوماتي", AppIcons.Folder, Color(0xFFF3E5F5), onMyDrawings)
     }
 }
 
 @Composable
-private fun HomeBigButton(text: String, bg: Color, onClick: () -> Unit) {
+private fun HomeBigButton(label: String, icon: ImageVector, bg: Color, onClick: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = bg),
         shape = RoundedCornerShape(20.dp)
     ) {
-        Box(modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp), contentAlignment = Alignment.Center) {
-            Text(text, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(34.dp), tint = Color(0xFF37474F))
+            Spacer(Modifier.width(14.dp))
+            Text(label, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -114,7 +123,8 @@ fun GalleryScreen(
     onOpenPage: (ColoringPage) -> Unit
 ) {
     var category by remember { mutableStateOf<PageCategory?>(null) }
-    val pages = remember(category) { category?.let { StarterPages.byCategory(it) } ?: emptyList() }
+    val assets = LocalContext.current.assets
+    val pages = remember(category, assets) { category?.let { StarterPages.byCategory(it, assets) } ?: emptyList() }
     Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { if (category == null) onBack() else category = null }) { Text("رجوع") }
@@ -133,7 +143,7 @@ fun GalleryScreen(
                         Row(modifier = Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(cat.titleAr, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.weight(1f))
-                            Text("${StarterPages.byCategory(cat).size} صفحات", color = Color(0xFF616161))
+                            Text("${StarterPages.byCategory(cat, assets).size} صفحات", color = Color(0xFF616161))
                         }
                     }
                 }

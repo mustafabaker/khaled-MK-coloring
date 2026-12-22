@@ -6,3 +6,6 @@ build/
 captures/
 .externalNativeBuild/
 .cxx/
+
+# cached SVG sources for the page library
+art/pages/svg/

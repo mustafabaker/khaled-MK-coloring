@@ -34,7 +34,7 @@ class ImportRepository(private val context: Context) {
                 } catch (_: Exception) {
                     null
                 }
-                if (bitmap != null) ImportedSource.Image(listOf(bitmap))
+                if (bitmap != null) ImportedSource.Image(listOf(LineArt.toLineArt(bitmap)))
                 else ImportedSource.PdfError("تعذّر قراءة الصورة")
             }
             mime == "application/pdf" -> loadPdf(uri)

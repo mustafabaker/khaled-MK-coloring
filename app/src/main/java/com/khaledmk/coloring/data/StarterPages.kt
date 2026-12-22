@@ -1,6 +1,8 @@
 package com.khaledmk.coloring.data
 
+import android.content.res.AssetManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -54,6 +56,48 @@ object StarterPages {
     )
 
     fun byCategory(category: PageCategory): List<ColoringPage> = all().filter { it.category == category }
+
+    /**
+     * Code-drawn pages plus the CC0 library in `assets/pages` (see art/pages/manifest.csv).
+     * The code pages stay first and remain the fallback if the asset index cannot be read.
+     */
+    fun byCategory(category: PageCategory, assets: AssetManager?): List<ColoringPage> {
+        val code = byCategory(category)
+        if (assets == null) return code
+        return code + libraryPages(assets).filter { it.category == category }
+    }
+
+    private fun libraryPages(assets: AssetManager): List<ColoringPage> {
+        val out = mutableListOf<ColoringPage>()
+        try {
+            assets.open("pages/index.csv").bufferedReader().useLines { lines ->
+                lines.drop(1).forEach { line ->
+                    if (line.isBlank()) return@forEach
+                    val parts = line.split(',', limit = 3)
+                    if (parts.size < 3) return@forEach
+                    val folder = parts[0].trim()
+                    val id = parts[1].trim()
+                    val title = parts[2].trim()
+                    val category = when (folder) {
+                        "animals" -> PageCategory.ANIMALS
+                        "dinosaurs" -> PageCategory.DINOSAURS
+                        else -> PageCategory.SHAPES
+                    }
+                    out.add(
+                        ColoringPage("lib_${folder}_$id", title, category) {
+                            assets.open("pages/$folder/$id.png").use { stream ->
+                                BitmapFactory.decodeStream(stream)
+                                    ?: throw IllegalStateException("page $folder/$id missing")
+                            }
+                        }
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            // Asset library unavailable: keep the 24 code-drawn pages.
+        }
+        return out
+    }
 
     private fun page(block: (Canvas, Paint) -> Unit): Bitmap {
         val bitmap = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
